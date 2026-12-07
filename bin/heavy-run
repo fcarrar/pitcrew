@@ -15,7 +15,9 @@ N=${HEAVY_RUN_SLOTS:-2}; DIR=${HEAVY_RUN_DIR:-/tmp/heavy-run-$(id -u)}; POLL=${H
 
 usage() { echo "usage: heavy-run [--status] | heavy-run <command> [args...]" >&2; exit 2; }
 lstart() { LC_ALL=C TZ=UTC0 ps -o lstart= -p "$1" 2>/dev/null | sed 's/^ *//;s/ *$//'; }
-mtime() { stat -f %m "$1" 2>/dev/null || stat -c %Y "$1" 2>/dev/null || echo 0; }
+# GNU stat first: BSD stat rejects -c and falls through, but GNU stat -f means --file-system.
+mtime() { local m; m=$(stat -c %Y "$1" 2>/dev/null); case $m in ''|*[!0-9]*) m=$(stat -f %m "$1" 2>/dev/null) ;; esac
+  case $m in ''|*[!0-9]*) echo 0 ;; *) echo "$m" ;; esac; }
 field() { sed -n "$1p" "$2/owner" 2>/dev/null; }   # 1 pid, 2 start time, 3 cwd, 4 command
 
 # alive <slotdir>: 0 if its holder runs (or the slot is brand new, or vanished while we looked),
@@ -23,8 +25,8 @@ field() { sed -n "$1p" "$2/owner" 2>/dev/null; }   # 1 pid, 2 start time, 3 cwd,
 alive() {
   local pid m; pid=$(field 1 "$1")
   if [ -z "$pid" ]; then
-    m=$(stat -f %m "$1" 2>/dev/null || stat -c %Y "$1" 2>/dev/null) || return 0   # gone: not stale
-    [ -n "$m" ] || return 0
+    [ -d "$1" ] || return 0   # gone: not stale
+    m=$(mtime "$1"); [ "$m" != 0 ] || return 0   # unreadable: not stale
     [ $(( $(date +%s) - m )) -le 10 ]; return
   fi
   kill -0 "$pid" 2>/dev/null && [ "$(lstart "$pid")" = "$(field 2 "$1")" ]

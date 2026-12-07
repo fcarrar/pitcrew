@@ -118,6 +118,33 @@ wait $a $b 2>/dev/null
 check "waiter survives a deleted state dir (state dir recreated)" '[ -d "$HEAVY_RUN_DIR" ]'
 check "waiter exits 0 within 8 s after the state dir was deleted" '[ "$crc" = 0 ]'
 
+# 13. GNU stat (Linux, or coreutils first in PATH): `stat -f` means --file-system there. Stand-in
+# `stat` mimics it; --status must still list the slot, and a waiter must run its command, not exit 0.
+mkdir -p "$T/gnu"
+cat > "$T/gnu/stat" <<'GNU'
+#!/bin/bash
+case "$1" in
+  -c) [ "$2" = "%Y" ] || exit 1; exec /usr/bin/stat -f %m "$3" ;;
+  -f) printf '  File: "%s"\n    ID: 0 Namelen: 255 Type: ext2/ext3\nBlock size: 4096\n' "${3:-$2}"; exit 1 ;;
+  *) exit 1 ;;
+esac
+GNU
+chmod +x "$T/gnu/stat"
+[ -x /usr/bin/stat ] || sed -i.bak 's#exec /usr/bin/stat -f %m "$3"#exec /usr/bin/stat -c %Y "$3"#' "$T/gnu/stat"
+rm -rf "$HEAVY_RUN_DIR"/slot-*
+PATH="$T/gnu:$PATH" "$HR" sleep 3 & w=$!; sleep 0.5
+st=$(PATH="$T/gnu:$PATH" "$HR" --status 2>&1)
+check "GNU stat: --status lists the held slot" 'grep -q "^slot [12]: pid [0-9]* age [0-9]*s .*cmd sleep 3" <<<"$st"'
+kill -TERM $w; wait $w 2>/dev/null
+rm -rf "$HEAVY_RUN_DIR"/slot-*; mkdir "$HEAVY_RUN_DIR/slot-1" "$HEAVY_RUN_DIR/slot-2"
+touch -t 200101010000 "$HEAVY_RUN_DIR/slot-1" "$HEAVY_RUN_DIR/slot-2"
+rm -f "$T/ran"; PATH="$T/gnu:$PATH" tmo 8 "$HR" touch "$T/ran" 2>/dev/null; rc=$?
+check "GNU stat: waiter over old ownerless slots runs its command (rc 0)" '[ $rc = 0 ] && [ -f "$T/ran" ]'
+rm -rf "$HEAVY_RUN_DIR"/slot-*; mkdir "$HEAVY_RUN_DIR/slot-1" "$HEAVY_RUN_DIR/slot-2"
+rm -f "$T/ran"; PATH="$T/gnu:$PATH" tmo 1.5 "$HR" touch "$T/ran" 2>/dev/null; rc=$?
+check "GNU stat: waiter over fresh ownerless slots keeps waiting, never exits 0 unrun" '[ $rc = 124 ] && [ ! -f "$T/ran" ]'
+rm -rf "$HEAVY_RUN_DIR"/slot-*
+
 # 8. --status with free slots; no args and --help exit 2.
 "$HR" --status | grep -q "slot 1: free"; check "--status shows free slots" '[ $? = 0 ]'
 "$HR" 2>/dev/null; check "no args exits 2" '[ $? = 2 ]'

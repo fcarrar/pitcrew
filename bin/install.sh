@@ -13,6 +13,12 @@ link() {   # link <source> <target>
   if [ -e "$2" ] && [ ! -L "$2" ]; then
     echo "skip  $2 (exists and is not a link)"; return
   fi
+  if [ -L "$2" ]; then
+    case "$(readlink "$2")" in
+      "$HERE"/*) ;;
+      *) echo "skip  $2 (link points outside this clone)"; return ;;
+    esac
+  fi
   ln -sfn "$1" "$2" && echo "link  $2 -> $1"
 }
 
