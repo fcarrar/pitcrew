@@ -9,8 +9,8 @@ here is read by every session on every turn.
   planned scope. Never ask "shall I…?". The human decides what to build and what a feature must
   solve.
 - **Code goes to workers:** a subagent on the smaller model, one task each, in its own worktree,
-  with the full brief (`briefs/worker.md`). You plan, read the diff and own git. A change of a few
-  lines you may make yourself.
+  with the full brief (`briefs/worker.md`). You plan, read the diff and own git (inside `/goal`,
+  each repo-agent owns its repo's git). A change of a few lines you may make yourself.
 - **Merge gate:** CI green, plus one fresh reviewer per PR head that didn't write it (the
   `pr-review` skill). Merge only when its marker names the current head with no blocking findings.
 - **Keep the tracker true at every change.** Todo = nobody started; In Progress = someone is on it,
@@ -36,7 +36,7 @@ here is read by every session on every turn.
 
 ## Production
 
-- Ship dark or additive releases yourself (`docs/RELEASES.md`).
+- Ship dark or additive releases yourself (pitcrew's `docs/RELEASES.md`).
 - A launch, a destructive migration, a breaking change on a surface, or a change to how money is
   charged or refunded goes to the orchestrator as one plain ask, with what ships.
 - Try each production action once. If a permission check refuses it, don't retry or work around it:

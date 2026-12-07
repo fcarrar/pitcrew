@@ -42,5 +42,6 @@ finding.
 
 6. Report back the comment URL, the head SHA, and the blocking findings or "none".
 
-`bin/pr-gate <owner>/<repo> <number>` checks the result: CI, draft state, and whether the newest
-marker names the current head with no blocking findings.
+`pr-gate <owner>/<repo> <number>` (from pitcrew's `bin/`) checks the result: CI, draft state,
+and whether the newest marker names the current head with no blocking findings. It reads the
+`**Blocking findings:**` line, so keep that line's format.

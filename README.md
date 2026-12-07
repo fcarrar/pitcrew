@@ -31,7 +31,7 @@ flowchart TB
 | **`/pr-review`** + [**the merge gate**](docs/MERGE-GATE.md) | CI green plus one fresh reviewer per PR head, which posts a marker naming the SHA. `bin/pr-gate` checks it. |
 | [**Dark releases**](docs/RELEASES.md) | Features ship behind a switch on every surface. Agents ship dark releases to production themselves; launches, destructive migrations, breaking changes and money changes wait for you. |
 | [**Many sessions, one machine**](docs/MANY-SESSIONS.md) | A worker pool on a second account, a usage governor, a session cap, keep-alive crons, and `bin/heavy-run`, a machine-wide build-slot limiter. |
-| [**Templates**](templates/) | The rules every lead loads, lead and worker briefs, the status file, the daily update, the cron prompts, the goal spec. |
+| [**Templates**](templates/) | The rules every lead loads, lead and worker briefs, the status file, the daily update, the cron prompts, an example config. |
 
 ## Install
 
@@ -51,8 +51,14 @@ git clone https://github.com/fcarrar/pitcrew.git
 cd pitcrew && ./bin/install.sh
 ```
 
-Then copy the templates you want into a folder your sessions can read (for example
-`~/work/agent-org/`), fill in `ORG.md`, and point each lead's brief at `RULES.md`.
+The plugin installs the skills only. For `heavy-run` and `pr-gate`, run `bin/install.sh` from a
+clone, or copy them onto your `PATH`. The plugin install is untested so far.
+
+Then:
+- copy `templates/config.example.json` to `~/.config/pitcrew/config.json` (or set
+  `PITCREW_CONFIG`) and fill in your repos and folders: the skills read it;
+- copy the other templates into a folder your sessions can read (for example `~/work/agent-org/`),
+  fill in `ORG.md`, and point each lead's brief at `RULES.md`.
 
 ## Start small
 
@@ -89,6 +95,7 @@ pitcrew/
 │   └── marketplace.json            # lets `/plugin marketplace add` find it
 ├── skills/
 │   ├── plan-goal/SKILL.md          # planner
+│   ├── plan-goal/GOAL-SPEC.md      # PLAN.md + SPRINT.md format, readiness checklist
 │   ├── goal/SKILL.md               # leader
 │   ├── review-goal/SKILL.md        # inspector
 │   └── pr-review/SKILL.md          # fresh reviewer (the merge gate)
@@ -104,7 +111,6 @@ pitcrew/
 │   ├── status-file.md
 │   ├── daily-update.md
 │   ├── crons.md                    # keep-alive and update prompts
-│   ├── GOAL-SPEC.md                # PLAN.md + SPRINT.md format
 │   └── config.example.json         # repos and folders the skills read
 ├── docs/
 │   ├── ORGANISATION.md
