@@ -12,12 +12,12 @@ that nothing depends on you reading every update.
 
 ```mermaid
 flowchart TB
-    H([You]) <-- "planning · 2 updates a day" --> O[Orchestrator]
-    O <-- "hard stops only" --> B[🐛 Bug lead] & W[👁️ Watch lead] & F[🚀 Feature leads]
+    H([You]) <-->|"planning · 2 updates a day"| O[Orchestrator]
+    O <-->|"hard stops only"| B["🐛 Bug lead"] & W["👁️ Watch lead"] & F["🚀 Feature leads"]
     F --> P["/plan-goal → /goal → /review-goal"]
     P --> R["fresh reviewer per PR head"]
     R --> D([merge · dev · dark to prod])
-    W -. "files bugs" .-> B
+    W -.->|"files bugs"| B
 ```
 
 ## What's in it

@@ -9,12 +9,12 @@ you reading every update.
 ```mermaid
 flowchart TB
     H([You])
-    O[Orchestrator<br/><i>your one channel</i>]
+    O["Orchestrator<br/><i>your one channel</i>"]
     subgraph Leads
-        B[🐛 Bug lead<br/><i>every bug, filing to closed</i>]
-        W[👁️ Watch lead<br/><i>prod watches, daily test replay</i>]
-        F1[🚀 Feature lead<br/><i>one per planned feature</i>]
-        F2[🚀 Feature lead]
+        B["🐛 Bug lead<br/><i>every bug, filing to closed</i>"]
+        W["👁️ Watch lead<br/><i>prod watches, daily test replay</i>"]
+        F1["🚀 Feature lead<br/><i>one per planned feature</i>"]
+        F2["🚀 Feature lead"]
     end
     subgraph Workers
         w1[worker]:::w
@@ -22,12 +22,12 @@ flowchart TB
         w3[worker]:::w
         w4[reviewer]:::w
     end
-    H <-- "planning, 2 updates a day" --> O
-    O <-- "hard stops only" --> B & W & F1 & F2
+    H <-->|"planning, 2 updates a day"| O
+    O <-->|"hard stops only"| B & W & F1 & F2
     B --> w1
     F1 --> w2 & w3
     F1 --> w4
-    W -. "files bugs in the tracker" .-> B
+    W -.->|"files bugs in the tracker"| B
     classDef w fill:#f4f4f4,stroke:#999,color:#333
 ```
 
