@@ -1,0 +1,26 @@
+{
+  "projects_dir": "~/work/projects",
+  "worktree_root": "~/work/worktrees",
+  "status_dir": "~/work/agent-org/status",
+  "architecture_docs": "~/work/projects/architecture",
+  "tracker": { "kind": "linear", "team": "Example", "ticket_prefix": "EX" },
+  "repos": [
+    {
+      "name": "example-api",
+      "path": "~/code/example-api",
+      "default_branch": "main",
+      "test": "make test"
+    },
+    {
+      "name": "example-web",
+      "path": "~/code/example-web",
+      "default_branch": "main",
+      "test": "npm test"
+    }
+  ],
+  "integration": {
+    "up": "make local-up",
+    "down": "make local-down",
+    "flows": "make flows"
+  }
+}

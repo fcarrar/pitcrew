@@ -1,0 +1,11 @@
+{
+  "name": "pitcrew",
+  "owner": { "name": "Felix Carrard" },
+  "plugins": [
+    {
+      "name": "pitcrew",
+      "source": "./",
+      "description": "Planner, leader and inspector skills, a fresh-reviewer merge gate, and templates for running many agent sessions."
+    }
+  ]
+}

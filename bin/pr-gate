@@ -1,0 +1,35 @@
+#!/bin/bash
+# pr-gate: may this PR merge? Checks the fresh-reviewer gate for its CURRENT head.
+# Usage: pr-gate <owner>/<repo> <pr-number>
+# Passes (exit 0) when: the PR is not a draft, its CI checks pass (or it has none: then say so and
+# confirm the local build and tests yourself), and the newest comment whose first line is
+# `<!-- claude-pr-review:<current head sha> -->` says "no blocking findings".
+# Exit 1: not yet, with the reason. Exit 2: usage error. Needs gh (authenticated) and jq.
+# Env: PR_GATE_MARKER (claude-pr-review) to use another marker name.
+set -u
+[ $# -eq 2 ] || { echo "usage: pr-gate <owner>/<repo> <pr-number>" >&2; exit 2; }
+R=$1; N=$2; MARK=${PR_GATE_MARKER:-claude-pr-review}
+fail() { echo "pr-gate: NOT YET — $*"; exit 1; }
+
+info=$(gh pr view "$N" -R "$R" --json headRefOid,isDraft,state) || fail "cannot read $R#$N"
+head=$(jq -r .headRefOid <<<"$info")
+[ "$(jq -r .state <<<"$info")" = "OPEN" ] || fail "$R#$N is not open"
+[ "$(jq -r .isDraft <<<"$info")" = "false" ] || fail "$R#$N is a draft"
+
+checks=$(gh pr checks "$N" -R "$R" 2>&1); rc=$?
+case $rc in
+  0) ci="green" ;;
+  8) fail "CI is still running" ;;
+  *) if grep -qi "no checks reported" <<<"$checks"; then ci="none (confirm the local build and tests passed)"
+     else fail "CI is not green"; fi ;;
+esac
+
+# Newest comment carrying the marker for this exact head. --paginate runs the filter per page,
+# so each match is printed as one JSON line and the last line is the newest.
+verdict=$(gh api "repos/$R/issues/$N/comments" --paginate \
+  --jq ".[] | select(.body | startswith(\"<!-- $MARK:$head -->\")) | .body | tojson" | tail -n 1)
+[ -n "$verdict" ] || fail "no $MARK verdict on the current head $head (start a fresh reviewer)"
+body=$(jq -r . <<<"$verdict")
+grep -qi "no blocking findings" <<<"$body" || fail "the verdict on $head lists blocking findings"
+
+echo "pr-gate: OK — $R#$N head $head, CI $ci, reviewed with no blocking findings"
