@@ -45,7 +45,8 @@ pr-gate: NOT YET — no claude-pr-review verdict on the current head 0123456… 
 ```
 
 `pr-gate` passes only when the PR is open and not a draft, CI is green (or absent, which it says),
-and the newest marker for the current head says "no blocking findings". It reads every page of
+and the newest marker for the current head clears it: its `**Blocking findings:**` line reads
+"none" or "no blocking findings" (a phrase buried inside a list of findings doesn't count). It reads every page of
 comments: on a busy PR the newest verdict is often past the first page.
 
 The verdict is a comment, not a formal GitHub review, so the reviews API stays empty. Look at the

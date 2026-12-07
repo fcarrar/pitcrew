@@ -19,7 +19,8 @@
 <What not to change, even if it looks wrong. Note it in your report instead.>
 
 ## Rules
-- Don't commit, push or open a PR: the lead reads your diff and does the git work.
+- Don't commit, push or open a PR: the lead reads your diff and does the git work. (A `/goal`
+  repo-agent is the exception: its brief says it owns its repo's git.)
 - Never call an approval-gated tool; never `cd` into a default-branch checkout.
 - No secrets or personal data in code, tests or output.
 
