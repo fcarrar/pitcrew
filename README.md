@@ -56,7 +56,8 @@ clone, or copy them onto your `PATH`. The plugin install is untested so far.
 
 Then:
 - copy `templates/config.example.json` to `~/.config/pitcrew/config.json` (or set
-  `PITCREW_CONFIG`) and fill in your repos and folders: the skills read it;
+  `PITCREW_CONFIG`) and fill in your repos and folders: the skills read it. Put the GitHub logins
+  whose review verdicts `pr-gate` trusts in `reviewers`; left empty, only the repo owner's count;
 - copy the other templates into a folder your sessions can read (for example `~/work/agent-org/`),
   fill in `ORG.md`, and point each lead's brief at `RULES.md`.
 

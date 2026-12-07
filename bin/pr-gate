@@ -45,7 +45,10 @@ verdict=$(gh api "repos/$R/issues/$N/comments" --paginate |
          | select(.body | startswith($m)) | .body' | tail -n 1)
 [ -n "$verdict" ] || fail "no $MARK verdict from an allowed reviewer ($(jq -r 'join(", ")' <<<"$reviewers")) on the current head $head (start a fresh reviewer)"
 body=$(jq -r . <<<"$verdict")
-if grep -qiE '^\*\*Blocking findings:?\*\*:? *(none|no blocking findings)( — no blocking findings)?\.?[[:space:]]*$' <<<"$body"; then :
+# Exactly one **Blocking findings** line, and it must say none: a second one can't override a list.
+bl=$(grep -iE '^\*\*Blocking findings' <<<"$body")
+if [ "$(grep -c . <<<"$bl")" -eq 1 ] &&
+   grep -qiE '^\*\*Blocking findings:?\*\*:? *(none|no blocking findings)( — no blocking findings)?\.?[[:space:]]*$' <<<"$bl"; then :
 else fail "the verdict on $head lists blocking findings (or doesn't say \"no blocking findings\")"; fi
 
 echo "pr-gate: OK — $R#$N head $head, CI $ci, reviewed with no blocking findings"

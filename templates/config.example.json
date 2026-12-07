@@ -3,7 +3,7 @@
   "worktree_root": "~/work/worktrees",
   "status_dir": "~/work/agent-org/status",
   "architecture_docs": "~/work/projects/architecture",
-  "reviewers": ["your-github-login"],
+  "reviewers": [],
   "tracker": { "kind": "linear", "team": "Example", "ticket_prefix": "EX" },
   "repos": [
     {

@@ -59,6 +59,9 @@ No blocking findings.'
 gate; check "stray 'No blocking findings.' line elsewhere does not pass" '[ $? = 1 ]'
 comments acme '**Blocking findings:** none fixed yet; a.go:12 drops the error'
 gate; check "'none fixed yet; ...' does not pass" '[ $? = 1 ]'
+comments acme '**Blocking findings:**
+1. a.go:1 broken' '**Blocking findings:** none'
+gate; check "a later 'Blocking findings: none' line does not override a list" '[ $? = 1 ]'
 comments acme '**Blocking findings:** No blocking findings.'
 gate; check "'No blocking findings.' on the line passes" '[ $? = 0 ]'
 
