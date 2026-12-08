@@ -1,18 +1,17 @@
 {
   "name": "pitcrew",
-  "version": "0.1.0",
-  "description": "A pit crew for your codebase — 13 Claude Code skills that run as self-coordinating loops to keep a project's backlog moving: scout, build, review, test, ship, and clean up. Config-driven; point it at your own repos.",
+  "version": "0.2.0",
+  "description": "Run many Claude Code agents without reading every update: a planner, a leader and an inspector that build a feature across repos, a fresh-reviewer merge gate, and templates for an orchestrator, leads and workers.",
   "author": { "name": "Felix Carrard" },
   "homepage": "https://github.com/fcarrar/pitcrew",
   "repository": "https://github.com/fcarrar/pitcrew",
   "license": "MIT",
   "keywords": [
-    "agent-loop",
-    "automation",
-    "linear",
+    "agents",
+    "orchestration",
     "code-review",
-    "release",
-    "ci",
-    "autonomous-agents"
+    "merge-gate",
+    "multi-repo",
+    "release"
   ]
 }

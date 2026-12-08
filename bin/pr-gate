@@ -1,0 +1,54 @@
+#!/bin/bash
+# pr-gate: may this PR merge? Checks the fresh-reviewer gate for its CURRENT head.
+# Usage: pr-gate <owner>/<repo> <pr-number>
+# Passes (exit 0) when: the PR is not a draft, its CI checks pass (or it has none: then say so and
+# confirm the local build and tests yourself), and the newest comment whose first line is
+# `<!-- claude-pr-review:<current head sha> -->` from an allowed reviewer says so: its
+# `**Blocking findings:**` line reads "none" or "no blocking findings" and nothing else.
+# Exit 1: not yet, with the reason. Exit 2: usage error. Needs gh (authenticated) and jq.
+# Env: PR_GATE_MARKER (claude-pr-review) to use another marker name.
+#      PITCREW_REVIEWERS: logins (comma or space separated) whose verdicts count. Else the
+#      `reviewers` array in ${PITCREW_CONFIG:-~/.config/pitcrew/config.json}, else the repo owner.
+set -u
+[ $# -eq 2 ] || { echo "usage: pr-gate <owner>/<repo> <pr-number>" >&2; exit 2; }
+R=$1; N=$2; MARK=${PR_GATE_MARKER:-claude-pr-review}
+fail() { echo "pr-gate: NOT YET — $*"; exit 1; }
+
+info=$(gh pr view "$N" -R "$R" --json headRefOid,isDraft,state) || fail "cannot read $R#$N"
+head=$(jq -r .headRefOid <<<"$info")
+[ "$(jq -r .state <<<"$info")" = "OPEN" ] || fail "$R#$N is not open"
+[ "$(jq -r .isDraft <<<"$info")" = "false" ] || fail "$R#$N is a draft"
+
+checks=$(gh pr checks "$N" -R "$R" 2>&1); rc=$?
+case $rc in
+  0) ci="green" ;;
+  8) fail "CI is still running" ;;
+  *) if grep -qi "no checks reported" <<<"$checks"; then ci="none (confirm the local build and tests passed)"
+     else fail "CI is not green"; fi ;;
+esac
+
+# Allowed reviewers: env, else the config's `reviewers` array, else the repo owner.
+CFG=${PITCREW_CONFIG:-$HOME/.config/pitcrew/config.json}
+if [ -n "${PITCREW_REVIEWERS:-}" ]; then
+  reviewers=$(tr ', ' '\n\n' <<<"$PITCREW_REVIEWERS" | jq -Rn '[inputs | select(length>0)]')
+elif [ -f "$CFG" ] && [ "$(jq '(.reviewers // []) | length' "$CFG" 2>/dev/null)" -gt 0 ] 2>/dev/null; then
+  reviewers=$(jq -c '.reviewers' "$CFG")
+else
+  reviewers=$(jq -cn --arg o "${R%%/*}" '[$o]')
+fi
+
+# Newest comment from an allowed reviewer carrying the marker for this exact head. --paginate
+# prints one JSON array per page; jq reads them as a stream and the last match is the newest.
+verdict=$(gh api "repos/$R/issues/$N/comments" --paginate |
+  jq -c --argjson rv "$reviewers" --arg m "<!-- $MARK:$head -->" \
+    '.[] | select((.user.login // "" | ascii_downcase) as $u | $rv | map(ascii_downcase) | index($u))
+         | select(.body | startswith($m)) | .body' | tail -n 1)
+[ -n "$verdict" ] || fail "no $MARK verdict from an allowed reviewer ($(jq -r 'join(", ")' <<<"$reviewers")) on the current head $head (start a fresh reviewer)"
+body=$(jq -r . <<<"$verdict")
+# Exactly one **Blocking findings** line, and it must say none: a second one can't override a list.
+bl=$(grep -iE '^\*\*Blocking findings' <<<"$body")
+if [ "$(grep -c . <<<"$bl")" -eq 1 ] &&
+   grep -qiE '^\*\*Blocking findings:?\*\*:? *(none|no blocking findings)( — no blocking findings)?\.?[[:space:]]*$' <<<"$bl"; then :
+else fail "the verdict on $head lists blocking findings (or doesn't say \"no blocking findings\")"; fi
+
+echo "pr-gate: OK — $R#$N head $head, CI $ci, reviewed with no blocking findings"

@@ -1,5 +1,5 @@
-# pitcrew is just skills + docs + an installer. Runtime config and state live
-# under ~/.claude/agent-loop/<project>/ (OUTSIDE this repo) and are never committed.
+# pitcrew is skills, templates, docs and two scripts. Your filled-in config, status files and
+# briefs live outside this repo and are never committed.
 
 # OS / editor noise
 .DS_Store
@@ -9,7 +9,7 @@
 # never let a real filled-in config sneak in
 config.json
 **/config.json
-!references/config.example.json
+!templates/config.example.json
 
 # local scratch
 *.log

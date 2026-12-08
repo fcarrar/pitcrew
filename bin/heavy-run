@@ -1,0 +1,104 @@
+#!/bin/bash
+# heavy-run: a machine-wide queue for heavy local commands (builds, tests, lints).
+# Many agent sessions share one machine; a few parallel test runs at once can drive the load past
+# the core count and into swap. Put heavy-run in front of every local build, test and lint.
+# `heavy-run <cmd...>` waits for a free slot, runs <cmd> at low priority, then frees the slot.
+# Usage: heavy-run [--status] | heavy-run <command> [args...]
+# Env: HEAVY_RUN_SLOTS (2) slots machine-wide, HEAVY_RUN_DIR (/tmp/heavy-run-<uid>) state dir,
+#      HEAVY_RUN_POLL (3) seconds between checks, HEAVY_RUN_NICE (15) niceness.
+# Nested calls run straight away without a slot while HEAVY_RUN_HELD names a live holder pid
+# (the outer run exports its own pid, so a detached leftover with a dead pid queues as normal).
+# HEAVY_RUN_HELD=1 is a manual override that always skips the queue.
+# Also appends -p=2 to GOFLAGS unless it already sets -p=. Works on macOS bash 3.2.
+set -u
+N=${HEAVY_RUN_SLOTS:-2}; DIR=${HEAVY_RUN_DIR:-/tmp/heavy-run-$(id -u)}; POLL=${HEAVY_RUN_POLL:-3}
+
+usage() { echo "usage: heavy-run [--status] | heavy-run <command> [args...]" >&2; exit 2; }
+lstart() { LC_ALL=C TZ=UTC0 ps -o lstart= -p "$1" 2>/dev/null | sed 's/^ *//;s/ *$//'; }
+# GNU stat first: BSD stat rejects -c and falls through, but GNU stat -f means --file-system.
+mtime() { local m; m=$(stat -c %Y "$1" 2>/dev/null); case $m in ''|*[!0-9]*) m=$(stat -f %m "$1" 2>/dev/null) ;; esac
+  case $m in ''|*[!0-9]*) echo 0 ;; *) echo "$m" ;; esac; }
+field() { sed -n "$1p" "$2/owner" 2>/dev/null; }   # 1 pid, 2 start time, 3 cwd, 4 command
+
+# alive <slotdir>: 0 if its holder runs (or the slot is brand new, or vanished while we looked),
+# 1 if stale. Anything we cannot read counts as alive: only a positive finding makes a slot stale.
+alive() {
+  local pid m; pid=$(field 1 "$1")
+  if [ -z "$pid" ]; then
+    [ -d "$1" ] || return 0   # gone: not stale
+    m=$(mtime "$1"); [ "$m" != 0 ] || return 0   # unreadable: not stale
+    [ $(( $(date +%s) - m )) -le 10 ]; return
+  fi
+  kill -0 "$pid" 2>/dev/null && [ "$(lstart "$pid")" = "$(field 2 "$1")" ]
+}
+sig() { echo "$(mtime "$1")|$(cat "$1/owner" 2>/dev/null)"; }   # what we judged: dir mtime + owner
+reclaim() { local d i before; for i in $(seq 1 "$N"); do d=$DIR/slot-$i
+  [ -d "$d" ] || continue
+  before=$(sig "$d")
+  alive "$d" && continue
+  # re-check just before deleting: if another waiter took the slot meanwhile, keep it
+  [ "$(sig "$d")" = "$before" ] && rm -rf "$d"; done; }
+
+mkdir -p "$DIR" && chmod 700 "$DIR" || { echo "heavy-run: cannot use $DIR" >&2; exit 1; }
+
+case "${1:-}" in
+  "" | -h | --help) usage ;;
+  --status)
+    reclaim
+    for i in $(seq 1 "$N"); do d=$DIR/slot-$i
+      if [ -d "$d" ]; then
+        echo "slot $i: pid $(field 1 "$d") age $(( $(date +%s) - $(mtime "$d") ))s cwd $(field 3 "$d") cmd $(field 4 "$d")"
+      else echo "slot $i: free"; fi
+    done
+    exit 0 ;;
+esac
+
+holders() { local d i out=""; for i in $(seq 1 "$N"); do d=$DIR/slot-$i
+  [ -d "$d" ] && out="$out$(field 1 "$d") $(field 4 "$d" | cut -c1-60); "; done; echo "${out%; }"; }
+
+acquire() {   # sets SLOT
+  local i d i0 waited=0 start next=0 err; start=$(date +%s)
+  while :; do
+    err=0
+    for i in $(seq 1 "$N"); do d=$DIR/slot-$i
+      if mkdir "$d" 2>/dev/null; then
+        printf '%s\n%s\n%s\n%s\n' "$$" "$(lstart $$)" "$PWD" "$(echo "$*" | cut -c1-200)" > "$d/owner.tmp" &&
+          mv "$d/owner.tmp" "$d/owner"
+        SLOT=$d
+        [ $waited = 1 ] && echo "heavy-run: got slot $i after $(( $(date +%s) - start ))s" >&2
+        return
+      fi
+      [ -d "$d" ] || err=1   # failed for a reason other than "already exists"
+    done
+    if [ $err = 1 ]; then mkdir -p "$DIR" 2>/dev/null && chmod 700 "$DIR" 2>/dev/null; fi   # state dir deleted?
+    reclaim
+    if [ $err = 0 ]; then
+      for i0 in $(seq 1 "$N"); do [ -d "$DIR/slot-$i0" ] || continue 2; done   # one just freed: retry now
+    fi
+    if [ $(( $(date +%s) - start )) -ge $next ]; then
+      echo "heavy-run: waiting for a free slot ($N in use: $(holders))" >&2
+      waited=1; next=$(( $(date +%s) - start + 60 ))
+    fi
+    sleep "$POLL"
+  done
+}
+
+SLOT=
+held=${HEAVY_RUN_HELD:-}
+case "$held" in
+  1) ;;                                                    # manual override: always skip
+  "" | *[!0-9]*) acquire "$@"; held=$$ ;;
+  *) if kill -0 "$held" 2>/dev/null; then :; else acquire "$@"; held=$$; fi ;;   # nested under a live holder: no second slot
+esac
+export HEAVY_RUN_HELD=$held
+release() { [ -n "$SLOT" ] && [ "$(field 1 "$SLOT")" = "$$" ] && rm -rf "$SLOT"; }
+trap release EXIT
+CHILD=
+fwd() { [ -n "$CHILD" ] && kill -TERM "$CHILD" 2>/dev/null; }
+trap fwd INT TERM HUP
+case " ${GOFLAGS:-} " in *" -p="*) ;; *) export GOFLAGS="${GOFLAGS:+$GOFLAGS }-p=2" ;; esac
+nice -n "${HEAVY_RUN_NICE:-15}" "$@" <&0 &   # an explicit <&0: a bare & job in a script would get /dev/null as stdin
+CHILD=$!
+wait "$CHILD"; rc=$?
+while kill -0 "$CHILD" 2>/dev/null; do wait "$CHILD"; rc=$?; done   # a forwarded signal interrupts wait
+exit $rc
